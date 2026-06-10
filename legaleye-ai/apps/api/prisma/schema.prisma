@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                String    @id @default(cuid())
+  email             String    @unique
+  passwordHash      String?
+  googleId          String?   @unique
+  name              String
+  avatarUrl         String?
+  role              UserRole  @default(FREE)
+  subscriptionEnds  DateTime?
+  credits           Int       @default(10)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  
+  contracts         Contract[]
+  payments          Payment[]
+  sessions          Session[]
+  
+  @@index([email])
+  @@index([role])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  userAgent    String?
+  ipAddress    String?
+  
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  @@index([userId])
+  @@index([refreshToken])
+}
+
+model Contract {
+  id            String         @id @default(cuid())
+  userId        String
+  title         String
+  originalUrl   String         @unique
+  extractedText String?        @db.Text
+  fileSize      Int
+  fileType      String
+  status        ContractStatus @default(PENDING)
+  riskScore     Int?           
+  createdAt     DateTime       @default(now())
+  processedAt   DateTime?
+  
+  user          User           @relation(fields: [userId], references: [id])
+  analysis      Analysis?
+  clauses       Clause[]
+  
+  @@index([userId])
+  @@index([status])
+  @@index([createdAt(sort: Desc)])
+}
+
+model Analysis {
+  id               String      @id @default(cuid())
+  contractId       String      @unique
+  overallRisk      String      
+  summary          String      @db.Text
+  recommendedAction String     @db.Text
+  processingTimeMs Int
+  costInCredits    Int         @default(1)
+  createdAt        DateTime    @default(now())
+  
+  contract Contract @relation(fields: [contractId], references: [id])
+  findings Finding[]
+}
+
+model Finding {
+  id           String       @id @default(cuid())
+  analysisId   String
+  clauseName   String       
+  severity     String       
+  originalText String       @db.Text
+  suggestion   String       @db.Text
+  riskReason   String       @db.Text
+  lineNumber   Int?
+  
+  analysis Analysis @relation(fields: [analysisId], references: [id], onDelete: Cascade)
+  
+  @@index([analysisId])
+  @@index([severity])
+}
+
+model Clause {
+  id           String   @id @default(cuid())
+  contractId   String
+  name         String
+  content      String   @db.Text
+  startPosition Int
+  endPosition   Int
+  isRisky      Boolean  @default(false)
+  
+  contract Contract @relation(fields: [contractId], references: [id], onDelete: Cascade)
+  
+  @@index([contractId])
+  @@index([isRisky])
+}
+
+model Payment {
+  id            String       @id @default(cuid())
+  userId        String
+  stripeId      String       @unique
+  amount        Int          
+  currency      String       @default("USD")
+  plan          SubscriptionPlan
+  status        PaymentStatus @default(PENDING)
+  creditsBought Int?
+  createdAt     DateTime     @default(now())
+  
+  user User @relation(fields: [userId], references: [id])
+  
+  @@index([userId])
+  @@index([stripeId])
+}
+
+enum UserRole {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+enum ContractStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum SubscriptionPlan {
+  MONTHLY
+  YEARLY
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}

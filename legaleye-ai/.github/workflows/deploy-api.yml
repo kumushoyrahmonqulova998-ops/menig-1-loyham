@@ -1,0 +1,26 @@
+name: Deploy API
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          cd apps/api
+          npm ci
+      - name: Build API
+        run: |
+          cd apps/api
+          npm run build
+      - name: Deploy API
+        run: echo "Deploy steps go here"
